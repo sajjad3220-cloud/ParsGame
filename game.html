@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>پارس‌گیم</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;font-family:Tahoma,sans-serif;background:#17203f;color:#fff;text-align:center;overflow:hidden}
+h1{color:#FFDD46;margin:10px 0 4px;font-size:26px}
+#score{font-size:20px;margin:4px}
+canvas{background:linear-gradient(#53B5F9,#bfe8ff);border:3px solid #000;border-radius:14px;touch-action:none}
+button{background:#75F94C;border:3px solid #000;border-radius:12px;padding:10px 26px;font-size:18px;font-family:inherit;cursor:pointer;margin:8px}
+</style></head><body>
+<h1>🎮 پارس‌گیم</h1><div id="score">امتیاز: ۰</div>
+<canvas id="c" width="360" height="480"></canvas><br>
+<button id="btn">شروع بازی</button>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const fa=n=>Number(n).toLocaleString('fa-IR');
+let y=240,v=0,pipes=[],score=0,playing=false,t=0;
+function reset(){y=240;v=0;pipes=[];score=0;t=0;playing=true;document.getElementById('btn').textContent='دوباره بازی کن';}
+function flap(){if(playing)v=-7.5;}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flap();});
+document.getElementById('btn').onclick=()=>{reset();};
+function draw(){
+ x.clearRect(0,0,360,480);
+ x.fillStyle='#2a9d3a';x.fillRect(0,440,360,40);
+ for(const p of pipes){x.fillStyle='#1f8a3a';x.strokeStyle='#000';x.lineWidth=3;
+  x.fillRect(p.x,0,64,p.gap);x.strokeRect(p.x,0,64,p.gap);
+  x.fillRect(p.x,p.gap+130,64,480-p.gap-130);x.strokeRect(p.x,p.gap+130,64,480-p.gap-130);}
+ x.font='44px serif';x.fillText('🐦',52,y+16);
+ if(playing){t++;v+=0.45;y+=v;
+  if(t%95===0)pipes.push({x:370,gap:60+Math.random()*240,passed:false});
+  for(const p of pipes){p.x-=3.2;
+   if(!p.passed&&p.x<50){p.passed=true;score++;document.getElementById('score').textContent='امتیاز: '+fa(score);}
+   if(p.x<96&&p.x+64>56&&(y-18<p.gap||y+18>p.gap+130))gameOver();}
+  pipes=pipes.filter(p=>p.x>-80);
+  if(y>425||y<15)gameOver();}
+ requestAnimationFrame(draw);
+}
+function gameOver(){if(!playing)return;playing=false;
+ document.getElementById('score').textContent='بازی تموم شد! امتیاز: '+fa(score);
+ if(tg?.sendData)tg.sendData(JSON.stringify({score}));}
+draw();
+</script></body></html>
