@@ -4,42 +4,108 @@
 <title>پارس‌گیم</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{margin:0;font-family:Tahoma,sans-serif;background:#17203f;color:#fff;text-align:center;overflow:hidden}
-h1{color:#FFDD46;margin:10px 0 4px;font-size:26px}
-#score{font-size:20px;margin:4px}
-canvas{background:linear-gradient(#53B5F9,#bfe8ff);border:3px solid #000;border-radius:14px;touch-action:none}
-button{background:#75F94C;border:3px solid #000;border-radius:12px;padding:10px 26px;font-size:18px;font-family:inherit;cursor:pointer;margin:8px}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,sans-serif;background:#17203f;color:#fff;text-align:center;overflow:hidden}
+h1{color:#FFDD46;margin:10px 0 2px;font-size:26px}
+#score{font-size:17px;margin:4px;min-height:26px;padding:0 8px}
+canvas{border:3px solid #000;border-radius:14px;touch-action:none;width:min(94vw,360px);height:auto;background:#17203f}
+button{border:3px solid #000;border-radius:12px;padding:10px 20px;font-size:17px;font-family:inherit;cursor:pointer;margin:6px 4px}
+#btn{background:#75F94C}.menuBtn{background:#FFDD46}.menuBtn.alt{background:#7ad0e8}
 </style></head><body>
-<h1>🎮 پارس‌گیم</h1><div id="score">امتیاز: ۰</div>
-<canvas id="c" width="360" height="480"></canvas><br>
-<button id="btn">شروع بازی</button>
+<h1>🎮 پارس‌گیم</h1>
+<div id="score">یه بازی انتخاب کن 👇</div>
+<canvas id="c" width="360" height="480"></canvas>
+<div id="menu">
+<button class="menuBtn" id="pickBird">🐦 پرنده</button>
+<button class="menuBtn alt" id="pickCarpet">🪔 قالی پرنده</button>
+</div>
+<button id="btn" style="display:none">شروع بازی</button>
 <script>
 const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const cv=document.getElementById('c'),x=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),btn=document.getElementById('btn');
 const fa=n=>Number(n).toLocaleString('fa-IR');
-let y=240,v=0,pipes=[],score=0,playing=false,t=0;
-function reset(){y=240;v=0;pipes=[];score=0;t=0;playing=true;document.getElementById('btn').textContent='دوباره بازی کن';}
-function flap(){if(playing)v=-7.5;}
-cv.addEventListener('pointerdown',e=>{e.preventDefault();flap();});
-document.getElementById('btn').onclick=()=>{reset();};
-function draw(){
- x.clearRect(0,0,360,480);
+let mode=null,playing=false,score=0,t=0;
+let y=240,v=0,pipes=[],wait=0;
+let px=180,py=360,items=[],lives=3,inv=0;
+const stars=Array.from({length:60},()=>({x:Math.random()*360,y:Math.random()*300,r:Math.random()*1.8+0.4}));
+function pick(m){mode=m;playing=false;score=0;btn.style.display='inline-block';
+ btn.textContent=m==='bird'?'شروع بازی':'شروع پرواز';
+ scoreEl.textContent=m==='bird'?'روی دکمه بزن، بعد روی صفحه ضربه بزن تا پرنده بپره':'فانوس‌ها رو جمع کن، از مناره‌ها دوری کن!';}
+document.getElementById('pickBird').onclick=()=>pick('bird');
+document.getElementById('pickCarpet').onclick=()=>pick('carpet');
+btn.onclick=()=>{if(mode==='bird')resetBird();else if(mode==='carpet')resetCarpet();};
+function resetBird(){y=240;v=0;pipes=[];score=0;t=0;wait=90;playing=true;
+ btn.textContent='دوباره بازی کن';scoreEl.textContent='آماده باش... روی صفحه ضربه بزن!';}
+function resetCarpet(){px=180;py=360;items=[];score=0;lives=3;t=0;inv=0;playing=true;
+ btn.textContent='دوباره پرواز کن';updCarpet();}
+function updCarpet(){scoreEl.textContent='امتیاز: '+fa(score)+'   '+'❤️'.repeat(Math.max(lives,0));}
+function gameOver(label){if(!playing)return;playing=false;
+ scoreEl.textContent=label+' امتیاز: '+fa(score);
+ if(tg?.sendData&&score>0)tg.sendData(JSON.stringify({score,game:mode}));}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();
+ if(mode==='bird'&&playing){v=-6.2;wait=0;}
+ if(mode==='carpet'&&playing)moveCarpet(e);});
+cv.addEventListener('pointermove',e=>{if(mode==='carpet'&&playing)moveCarpet(e);});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='bird'&&playing){v=-6.2;wait=0;}});
+function moveCarpet(e){const r=cv.getBoundingClientRect();
+ px=Math.max(30,Math.min(330,(e.clientX-r.left)*360/r.width));
+ py=Math.max(30,Math.min(430,(e.clientY-r.top)*480/r.height));}
+function drawBird(){
+ const g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#53B5F9');g.addColorStop(1,'#bfe8ff');
+ x.fillStyle=g;x.fillRect(0,0,360,480);
  x.fillStyle='#2a9d3a';x.fillRect(0,440,360,40);
  for(const p of pipes){x.fillStyle='#1f8a3a';x.strokeStyle='#000';x.lineWidth=3;
   x.fillRect(p.x,0,64,p.gap);x.strokeRect(p.x,0,64,p.gap);
-  x.fillRect(p.x,p.gap+130,64,480-p.gap-130);x.strokeRect(p.x,p.gap+130,64,480-p.gap-130);}
- x.font='44px serif';x.fillText('🐦',52,y+16);
- if(playing){t++;v+=0.45;y+=v;
-  if(t%95===0)pipes.push({x:370,gap:60+Math.random()*240,passed:false});
-  for(const p of pipes){p.x-=3.2;
-   if(!p.passed&&p.x<50){p.passed=true;score++;document.getElementById('score').textContent='امتیاز: '+fa(score);}
-   if(p.x<96&&p.x+64>56&&(y-18<p.gap||y+18>p.gap+130))gameOver();}
-  pipes=pipes.filter(p=>p.x>-80);
-  if(y>425||y<15)gameOver();}
- requestAnimationFrame(draw);
+  x.fillRect(p.x,p.gap+150,64,480-p.gap-150);x.strokeRect(p.x,p.gap+150,64,480-p.gap-150);}
+ x.font='44px serif';x.textAlign='center';x.fillText('🐦',80,y+16);
+ if(playing){
+  if(wait>0){wait--;y=240+Math.sin(Date.now()/200)*8;}
+  else{t++;v+=0.32;y+=v;
+   if(t%110===0)pipes.push({x:370,gap:50+Math.random()*230,passed:false});
+   for(const p of pipes){p.x-=2.6;
+    if(!p.passed&&p.x<60){p.passed=true;score++;scoreEl.textContent='امتیاز: '+fa(score);}
+    if(p.x<104&&p.x+64>58&&(y-16<p.gap||y+16>p.gap+150))gameOver('بازی تموم شد!');}
+   pipes=pipes.filter(p=>p.x>-80);
+   if(y>428||y<16)gameOver('بازی تموم شد!');}}
 }
-function gameOver(){if(!playing)return;playing=false;
- document.getElementById('score').textContent='بازی تموم شد! امتیاز: '+fa(score);
- if(tg?.sendData)tg.sendData(JSON.stringify({score}));}
+function drawCarpet(){
+ const g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#1b2a6b');g.addColorStop(.7,'#7a3b8f');g.addColorStop(1,'#e8845c');
+ x.fillStyle=g;x.fillRect(0,0,360,480);
+ x.fillStyle='#fff';for(const s of stars){x.globalAlpha=.8;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}
+ x.globalAlpha=1;x.font='34px serif';x.textAlign='center';x.fillText('🌙',320,46);
+ x.fillStyle='#0d1230';x.fillRect(0,440,360,40);
+ x.fillStyle='#ffd97a';for(let i=0;i<12;i++)x.fillRect(10+i*30,452+(i%3)*8,6,8);
+ for(const it of items){
+  if(it.type==='lantern'){x.font='30px serif';x.fillText('🏮',it.x,it.y);}
+  else{x.fillStyle='#123a5c';x.strokeStyle='#7ad0e8';x.lineWidth=2;
+   x.fillRect(it.x-13,it.y-60,26,110);x.strokeRect(it.x-13,it.y-60,26,110);
+   x.fillStyle='#2ec4b6';x.beginPath();x.arc(it.x,it.y-62,16,Math.PI,0);x.fill();}}
+ if(!(inv>0&&Math.floor(Date.now()/120)%2)){
+  x.save();x.translate(px,py);
+  x.fillStyle='#b51f2d';x.strokeStyle='#FFDD46';x.lineWidth=3;
+  x.beginPath();x.ellipse(0,10,44,13,0,0,7);x.fill();x.stroke();
+  x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.ellipse(0,10,32,8,0,0,7);x.stroke();
+  x.font='30px serif';x.fillText('🧕',0,6);x.restore();}
+ if(playing){t++;if(inv>0)inv--;
+  if(t%55===0)items.push({type:'lantern',x:30+Math.random()*300,y:-30,vy:2.4});
+  if(t%95===0)items.push({type:'minaret',x:40+Math.random()*280,y:-70,vy:2.0});
+  for(const it of items){it.y+=it.vy;
+   if(it.type==='lantern'&&Math.hypot(it.x-px,it.y-py)<42){it.dead=true;score+=10;updCarpet();}
+   if(it.type==='minaret'&&Math.abs(it.x-px)<34&&py>it.y-70&&py<it.y+55&&inv===0){
+    it.dead=true;lives--;inv=90;updCarpet();if(lives<=0)gameOver('پرواز تموم شد!');}}
+  items=items.filter(it=>!it.dead&&it.y<540);}
+}
+function drawMenu(){
+ const g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#17203f');g.addColorStop(1,'#7a3b8f');
+ x.fillStyle=g;x.fillRect(0,0,360,480);
+ x.fillStyle='#fff';for(const s of stars){x.globalAlpha=.8;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}
+ x.globalAlpha=1;x.textAlign='center';
+ x.font='64px serif';x.fillText('🐦',110,210);x.fillText('🪔',250,210);
+ x.fillStyle='#FFDD46';x.font='bold 24px Tahoma';x.fillText('پارس‌گیم',180,300);
+ x.fillStyle='#fff';x.font='17px Tahoma';x.fillText('دو بازی، یه ربات 🎮',180,335);
+}
+function draw(){x.clearRect(0,0,360,480);
+ if(mode==='bird')drawBird();else if(mode==='carpet')drawCarpet();else drawMenu();
+ requestAnimationFrame(draw);}
 draw();
 </script></body></html>
